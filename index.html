@@ -210,6 +210,10 @@ function macdCalc(d){const c=d.map(x=>x.c),f=emaCalc(c,12),s=emaCalc(c,26),m=c.m
 function stochCalc(d,n=14){const k=d.map((_,i)=>{if(i<n-1)return null;const hh=hiR(d,i-n+1,i),ll=loR(d,i-n+1,i);return hh===ll?50:(d[i].c-ll)/(hh-ll)*100;});const D=k.map((_,i)=>i<n+1?null:(k[i]+k[i-1]+k[i-2])/3);return{k,d:D};}
 function atrCalc(d,n=14){const o=Array(d.length).fill(null);let a=null;for(let i=1;i<d.length;i++){const tr=Math.max(d[i].h-d[i].l,Math.abs(d[i].h-d[i-1].c),Math.abs(d[i].l-d[i-1].c));if(i<n)continue;a=a==null?tr:(a*(n-1)+tr)/n;o[i]=a;}return o;}
 function bbCalc(d,n=20){return d.map((_,i)=>{if(i<n-1)return null;const sl=d.slice(i-n+1,i+1).map(x=>x.c),m=sl.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(sl.reduce((a,b)=>a+(b-m)*(b-m),0)/n);return{m,u:m+2*sd,l:m-2*sd};});}
+function haCalc(d){const o=[];d.forEach((c,i)=>{const hc=(c.o+c.h+c.l+c.c)/4,ho=i?(o[i-1].o+o[i-1].c)/2:(c.o+c.c)/2;o.push({o:ho,c:hc,h:Math.max(c.h,ho,hc),l:Math.min(c.l,ho,hc)});});return o;}
+function obvCalc(d){let s=0;return d.map((c,i)=>{if(i)s+=c.c>d[i-1].c?c.v:c.c<d[i-1].c?-c.v:0;return s;});}
+function vpCalc(d,n){const lo=Math.min(...d.map(c=>c.l)),hi=Math.max(...d.map(c=>c.h)),step=(hi-lo)/n,bins=Array(n).fill(0);d.forEach(c=>{const k=Math.min(n-1,Math.floor(((c.o+c.c)/2-lo)/step));bins[k]+=c.v;});const pk=bins.indexOf(Math.max(...bins));return{bins,lo,step,pk,poc:lo+(pk+.5)*step};}
+function vwapCalc(d){let pv=0,vv=0;return d.map(c=>{pv+=(c.h+c.l+c.c)/3*c.v;vv+=c.v;return pv/vv;});}
 function rsiCalc(d,n=14){const out=Array(d.length).fill(null);let g=0,l=0;
   for(let i=1;i<d.length;i++){const ch=d[i].c-d[i-1].c,up=Math.max(ch,0),dn=Math.max(-ch,0);
     if(i<=n){g+=up;l+=dn;if(i===n){g/=n;l/=n;out[i]=l===0?100:100-100/(1+g/l);}}
@@ -988,6 +992,386 @@ add({id:'fvg',cat:'profi',title:'Fair Value Gap',sub:'Die Lücke im Impuls',icon
   bedeutung:'Der Markt kehrt oft in die Lücke zurück, um sie zu „füllen“ – danach geht der Impuls häufig weiter.',
   tipp:'Nicht jede Lücke wird sofort gefüllt. Am besten zusammen mit Trend und Zonen nutzen.'}});
 
+/* ======== PAKET 4 ======== */
+/* ---- Grundlagen ---- */
+add({id:'chartarten',cat:'basis',title:'Chartarten',sub:'Linie, Balken, Kerze, Heikin Ashi',icon:'arten',
+ make(){const d=build([[0,100],[8,108],[13,103],[22,116],[27,110],[34,120]],{seed:130,noise:.6});
+  return{data:d,steps:[
+   {to:35,text:'Der KERZENCHART, den du schon kennst: Jede Kerze zeigt Eröffnung, Hoch, Tief und Schluss.'},
+   {text:'Der LINIENCHART verbindet nur die Schlusskurse. Sehr übersichtlich – aber Hoch und Tief fehlen.',ov:[{t:'style',v:'line'}],hold:3200},
+   {text:'Der BALKENCHART zeigt wieder alle vier Preise: Strich links = Eröffnung, Strich rechts = Schluss.',ov:[{t:'style',v:'bar'}],hold:3200},
+   {text:'HEIKIN ASHI glättet die Kerzen mit Durchschnittswerten. Trends sieht man klarer – aber die Preise sind nicht die echten!',ov:[{t:'style',v:'ha'}],hold:3600},
+   {text:'Für die Chartanalyse ist der Kerzenchart der Standard – alle Lektionen hier nutzen ihn.',ov:[{t:'style',v:'candle'}],hold:1200}]};},
+ box:{was:'Derselbe Kursverlauf lässt sich auf verschiedene Arten zeichnen. Jede Chartart zeigt unterschiedlich viele Informationen.',
+  erkennen:['Linie: nur Schlusskurse','Balken und Kerze: Eröffnung, Hoch, Tief, Schluss','Heikin Ashi: geglättete Durchschnittskerzen'],
+  bedeutung:'Kerzen zeigen am meisten und sind am leichtesten zu lesen. Linien eignen sich für den schnellen Überblick.',
+  tipp:'Bei Heikin Ashi stimmen Eröffnung und Schluss nicht mit dem echten Kurs überein – Stops und Einstiege immer am normalen Kerzenchart planen.'}});
+
+add({id:'zeiteinheiten',cat:'basis',title:'Zeiteinheiten & Multi-Timeframe',sub:'Aus kleinen Kerzen werden große',icon:'mtf',
+ make(){const d=build([[0,100],[7,108],[12,104],[19,113],[23,109],[31,118]],{seed:132,noise:.6});
+  return{data:d,steps:[
+   {to:32,text:'Ein 1-Stunden-Chart: Jede Kerze steht für eine Stunde.'},
+   {text:'Vier Stundenkerzen ergeben EINE 4-Stunden-Kerze: Eröffnung der ersten, Schluss der letzten, höchstes Hoch, tiefstes Tief.',ov:[{t:'agg',n:4,label:'4-STUNDEN-KERZEN'}],hold:3400},
+   {text:'Die große Zeiteinheit zeigt den Haupttrend – das „Rauschen“ der kleinen Kerzen verschwindet.',hold:3000},
+   {text:'Multi-Timeframe-Analyse: Erst oben den Trend bestimmen (z. B. Tageschart), dann unten den Einstieg suchen (z. B. Stundenchart).',hold:1500}]};},
+ box:{was:'Die Zeiteinheit (Timeframe) legt fest, wie lange eine Kerze dauert: 1 Minute, 1 Stunde, 4 Stunden, 1 Tag, 1 Woche …',
+  h2:'So gehst du vor',erkennen:['Große Zeiteinheit: Trend und wichtige Zonen','Mittlere Zeiteinheit: Struktur und Setup','Kleine Zeiteinheit: genauer Einstieg und Stop'],
+  bedeutung:'Signale in Richtung der größeren Zeiteinheit haben bessere Chancen. Eine Zone aus dem Tageschart ist stärker als eine aus dem 5-Minuten-Chart.',
+  tipp:'Faustregel: Die Zeiteinheiten sollten etwa Faktor 4–6 auseinanderliegen, z. B. 1 Tag → 4 Stunden → 1 Stunde.'}});
+
+add({id:'seitwaerts',cat:'basis',title:'Seitwärtsphase',sub:'Wenn der Markt keinen Trend hat',icon:'seit',
+ make(){const d=build([[0,92],[6,104],[9,100],[13,106.5],[17,100.5],[21,107],[25,100.3],[29,106.6],[33,101],[36,109],[41,114]],{seed:134,noise:.35,wick:.4});
+  return{data:d,steps:[
+   {to:10,text:'Zuerst ein Aufwärtstrend.'},
+   {to:34,text:'Dann keine höheren Hochs und keine tieferen Tiefs mehr: Der Markt läuft SEITWÄRTS.',ov:[{t:'rect',i1:8,i2:34,p1:99.6,p2:107.6,col:C.blue,label:'SEITWÄRTSPHASE'}]},
+   {text:'Käufer und Verkäufer sind im Gleichgewicht. Trendfolge-Signale liefern hier viele Fehlsignale.',hold:3000},
+   {to:42,text:'Erst der Ausbruch zeigt, wohin es weitergeht. Märkte laufen übrigens die meiste Zeit seitwärts!',ov:[{t:'label',i:36,p:d[36].h,text:'AUSBRUCH ▲',col:C.gold}],hold:600}]};},
+ box:{was:'In einer Seitwärtsphase (Range, Konsolidierung) pendelt der Kurs zwischen einer oberen und einer unteren Grenze.',
+  erkennen:['Hochs und Tiefs auf ähnlicher Höhe','Gleitende Durchschnitte laufen flach','Der Kurs kreuzt sie ständig'],
+  bedeutung:'Der Markt sammelt Kraft für die nächste Bewegung. Je länger die Phase, desto stärker oft der Ausbruch.',
+  tipp:'Wer nur Trends handelt, bleibt in der Seitwärtsphase am besten draußen und wartet auf den Ausbruch.'}});
+
+add({id:'gaps',cat:'basis',title:'Gaps (Kurslücken)',sub:'Wenn der Kurs springt',icon:'gap',
+ make(){const d=build([[0,100],[9,104],[10,110],[16,113],[20,105.2],[26,116]],{seed:136,noise:.4,wick:.4,set:{10:{o:108.5,c:110,h:110.5,l:108.2}}});
+  const g1=d[9].h;
+  return{data:d,steps:[
+   {to:10,text:'Ein Tageschart. Der Kurs schließt am Abend bei 104.'},
+   {to:11,text:'Am nächsten Morgen eröffnet er viel höher – dazwischen wurde nicht gehandelt. Das ist ein GAP (Kurslücke).',ov:[{t:'rect',i1:9,i2:26,p1:g1,p2:108.2,col:C.gold,label:'GAP'}]},
+   {to:17,text:'Gaps entstehen durch Nachrichten über Nacht oder am Wochenende, wenn die Börse geschlossen ist.'},
+   {to:21,text:'Oft kommt der Kurs später zurück und füllt die Lücke: Das Gap wird „geschlossen“.',ov:[{t:'label',i:20,p:d[20].l,text:'GAP GESCHLOSSEN',col:C.up,pos:'below'}]},
+   {to:27,text:'Danach läuft der Trend häufig weiter.',hold:600}]};},
+ box:{was:'Ein Gap ist eine Lücke im Chart: Die Eröffnung liegt deutlich über oder unter dem Schluss der vorherigen Kerze.',
+  erkennen:['Leerer Bereich zwischen zwei Kerzen','Typisch bei Aktien nach Quartalszahlen','Bei Krypto vor allem bei den CME-Futures (Wochenende)'],
+  bedeutung:'Ein Gap zeigt starkes Interesse in eine Richtung. Die Lücke wirkt später oft wie ein Magnet und wie eine Zone.',
+  tipp:'„Jedes Gap wird geschlossen“ stimmt nicht immer. Gaps am Start eines starken Trends bleiben manchmal sehr lange offen.'}});
+
+add({id:'logskala',cat:'basis',title:'Logarithmische Skala',sub:'Prozente statt Euro',icon:'log',
+ make(){const r=rng(140),d=[];let c=10;for(let i=0;i<40;i++){const o=c;c=o*1.125*(1+(r()-.5)*.14);d.push({o,c,h:Math.max(o,c)*(1+r()*.03),l:Math.min(o,c)*(1-r()*.03),v:40});}
+  return{data:d,steps:[
+   {to:40,text:'Ein Kurs steigt über Jahre von 10 auf rund 1.000. Auf der normalen (linearen) Skala sieht der Anfang wie eine flache Linie aus.',ov:[{t:'label',i:12,p:d[12].h,text:'kaum zu sehen',col:C.gold}]},
+   {text:'Die LOGARITHMISCHE Skala zeigt gleiche Prozent-Schritte gleich groß: Von 10 auf 20 ist genauso hoch wie von 500 auf 1.000 – beides +100 %.',ov:[{t:'log'}],hold:3800},
+   {text:'Jetzt sieht man: Der Kurs ist die ganze Zeit ähnlich stark gestiegen.',hold:2600},
+   {text:'Für lange Zeiträume und sehr starke Anstiege (z. B. Bitcoin) nimmt man die Log-Skala.',hold:1200}]};},
+ box:{was:'Die lineare Skala zeigt gleiche Preis-Abstände gleich groß. Die logarithmische Skala zeigt gleiche Prozent-Abstände gleich groß.',
+  h2:'Wann welche Skala?',erkennen:['Linear: kurze Zeiträume, kleine Bewegungen','Log: Langzeit-Charts über Jahre','Log: Kurse, die sich vervielfacht haben'],
+  bedeutung:'Auf der linearen Skala wirken alte Bewegungen winzig, obwohl sie in Prozent riesig waren. Die Log-Skala macht sie vergleichbar.',
+  tipp:'Trendlinien verlaufen auf beiden Skalen unterschiedlich! Bei Langzeit-Trendlinien immer dazusagen, welche Skala gemeint ist.'}});
+
+/* ---- Kerzenmuster ---- */
+add({id:'pinbar',cat:'kerzen',title:'Pin Bar',sub:'Die Nadel zeigt auf die Zone',icon:'pin',
+ make(){const d=build([[0,98],[4,105],[6,102],[11,113],[15,107],[16,108.5],[22,118]],{seed:142,noise:.4,wick:.4,set:{15:{o:107.2,c:107.8,h:108.2,l:104.4}}});
+  return{data:d,steps:[
+   {to:12,text:'Aufwärtstrend. Das alte Hoch bei 105 ist jetzt eine Unterstützung.',ov:[{t:'h',p:105,col:C.up,label:'UNTERSTÜTZUNG',from:4,to:22,lab:1,lpos:'below'}]},
+   {to:16,text:'Der Kurs taucht in die Zone – und wird sofort zurückgewiesen. Der lange Docht zeigt wie eine Nadel auf die Zone: eine PIN BAR.',ov:[{t:'zone',i1:15,i2:15,col:C.up,label:'PIN BAR',below:true}]},
+   {to:23,text:'Die Ablehnung war das Signal – der Trend geht weiter.',hold:600}]};},
+ box:{was:'Pin Bar ist der Sammelbegriff für Kerzen mit sehr langem Docht und kleinem Körper – Hammer und Shooting Star gehören dazu.',
+  erkennen:['Docht mindestens zwei Drittel der ganzen Kerze','Kleiner Körper am anderen Ende','Der Docht „sticht“ in eine wichtige Zone'],
+  bedeutung:'Der Preis wurde an der Zone klar abgelehnt. Docht nach unten = bullisch, Docht nach oben = bärisch.',
+  tipp:'Eine Pin Bar mitten im Nichts ist wenig wert. Entscheidend ist, WO sie entsteht.'}});
+
+add({id:'spinningtop',cat:'kerzen',title:'Spinning Top',sub:'Der Kreisel – kleine Körper, zwei Dochte',icon:'spin',
+ make(){const d=build([[0,100],[12,114],[13,114.3],[14,113.9],[20,108]],{seed:144,noise:.45,set:{13:{o:114,c:114.7,h:116.5,l:112.2},14:{o:114.7,c:114.1,h:116.1,l:112.5}}});
+  return{data:d,steps:[
+   {to:13,text:'Ein Aufwärtstrend.'},
+   {to:15,text:'Kleine Körper mit Dochten oben UND unten: SPINNING TOPS (Kreisel). Keine Seite setzt sich durch.',ov:[{t:'zone',i1:13,i2:14,col:C.gold,label:'SPINNING TOPS'}]},
+   {to:17,text:'Anders als der Doji hat der Kreisel einen kleinen Körper – die Aussage ist ähnlich: Unentschlossenheit.'},
+   {to:21,text:'Hier folgte die Wende. Ohne Bestätigung ist ein Kreisel aber nur eine Pause.',hold:600}]};},
+ box:{was:'Ein Spinning Top ist eine Kerze mit kleinem Körper in der Mitte und etwa gleich langen Dochten oben und unten.',
+  erkennen:['Kleiner Körper (Farbe egal)','Dochte auf beiden Seiten','Aussagekräftig nach einem längeren Trend'],
+  bedeutung:'Der Schwung lässt nach. Käufer und Verkäufer haben gekämpft, aber keiner hat gewonnen.',
+  tipp:'Mehrere Kreisel hintereinander an einer wichtigen Zone sind ein deutliches Warnsignal.'}});
+
+add({id:'piercing',cat:'kerzen',title:'Piercing Line',sub:'Grün dringt tief in Rot ein',icon:'pierce',
+ make(){const d=build([[0,118],[11,107],[12,102.5],[13,105.6],[20,113]],{seed:146,noise:.45,set:{12:{o:107,c:102.5,h:107.3,l:102.1},13:{o:101.4,c:105.6,h:105.9,l:101}}});
+  return{data:d,steps:[
+   {to:13,text:'Abwärtstrend mit einer großen roten Kerze.'},
+   {to:14,text:'Die nächste Kerze eröffnet TIEFER, schließt aber über der Mitte der roten Kerze: die PIERCING LINE.',ov:[{t:'zone',i1:12,i2:13,col:C.up,label:'PIERCING LINE',below:true},{t:'h',p:104.75,col:C.gold,label:'MITTE',from:10,to:15,dash:true,noTag:true,lab:8}]},
+   {to:21,text:'Die Käufer haben mehr als die Hälfte zurückgeholt – der Kurs dreht.',hold:600}]};},
+ box:{was:'Ein bullisches Zwei-Kerzen-Muster: Nach einer großen roten Kerze eröffnet die grüne tiefer und schließt über deren Mitte.',
+  erkennen:['Abwärtstrend','Grüne Kerze eröffnet unter dem Tief der roten','Schluss über der Mitte des roten Körpers'],
+  bedeutung:'Die Verkäufer starten stark, werden aber überrannt. Etwas schwächer als ein bullisches Engulfing.',
+  tipp:'Je tiefer die grüne Kerze in die rote eindringt, desto stärker das Signal.'}});
+
+add({id:'darkcloud',cat:'kerzen',title:'Dark Cloud Cover',sub:'Rot dringt tief in Grün ein',icon:'dcloud',
+ make(){const d=build([[0,100],[11,111],[12,115.5],[13,112.4],[20,105]],{seed:148,noise:.45,set:{12:{o:111,c:115.5,h:115.9,l:110.7},13:{o:116.6,c:112.4,h:117,l:112.1}}});
+  return{data:d,steps:[
+   {to:13,text:'Aufwärtstrend mit einer großen grünen Kerze.'},
+   {to:14,text:'Die nächste Kerze eröffnet HÖHER, schließt aber unter der Mitte der grünen Kerze: DARK CLOUD COVER („dunkle Wolke“).',ov:[{t:'zone',i1:12,i2:13,col:C.down,label:'DARK CLOUD COVER'},{t:'h',p:113.25,col:C.gold,label:'MITTE',from:10,to:15,dash:true,noTag:true,lab:8,lpos:'below'}]},
+   {to:21,text:'Die Verkäufer haben mehr als die Hälfte zurückgeholt – der Kurs fällt.',hold:600}]};},
+ box:{was:'Das bärische Gegenstück zur Piercing Line: Nach einer großen grünen Kerze eröffnet die rote höher und schließt unter deren Mitte.',
+  erkennen:['Aufwärtstrend','Rote Kerze eröffnet über dem Hoch der grünen','Schluss unter der Mitte des grünen Körpers'],
+  bedeutung:'Die Käufer starten euphorisch, werden aber abverkauft – ein Warnsignal am Hoch.',
+  tipp:'Besonders ernst nehmen, wenn es an einem Widerstand passiert.'}});
+
+add({id:'abandonedbaby',cat:'kerzen',title:'Abandoned Baby',sub:'Ein Doji ganz allein',icon:'baby',
+ make(){const d=build([[0,118],[10,108],[11,104],[12,101.2],[13,107],[20,114]],{seed:150,noise:.45,set:{11:{o:108,c:104,h:108.3,l:103.6},12:{o:101.2,c:101.3,h:102.2,l:100.3},13:{o:103.6,c:107,h:107.4,l:103.3}}});
+  return{data:d,steps:[
+   {to:12,text:'Abwärtstrend mit einer großen roten Kerze.'},
+   {to:13,text:'Dann ein Doji, der mit einer LÜCKE unter der roten Kerze liegt – ganz allein, wie ein „verlassenes Baby“.',ov:[{t:'zone',i1:12,i2:12,col:C.gold}]},
+   {to:14,text:'Die nächste Kerze eröffnet mit einer Lücke nach OBEN und steigt stark: das ABANDONED BABY ist fertig.',ov:[{t:'zone',i1:11,i2:13,col:C.up,label:'ABANDONED BABY',below:true}]},
+   {to:21,text:'Ein seltenes, aber sehr starkes Wendesignal.',hold:600}]};},
+ box:{was:'Ein Drei-Kerzen-Muster wie der Morning Star – aber der Doji in der Mitte ist durch Lücken von beiden Nachbarkerzen getrennt.',
+  erkennen:['Große rote Kerze','Doji mit Lücke darunter (Dochte berühren sich nicht)','Große grüne Kerze mit Lücke darüber'],
+  bedeutung:'Die Stimmung kippt schlagartig. Wer beim Doji noch verkauft hat, sitzt in der Falle.',
+  tipp:'Im Krypto-Markt (Handel rund um die Uhr) ist das Muster sehr selten. Bei Aktien im Tageschart kommt es häufiger vor.'}});
+
+add({id:'threemethods',cat:'kerzen',title:'Rising Three Methods',sub:'Fünf Kerzen – eine Pause im Trend',icon:'three',
+ make(){const d=build([[0,100],[9,103],[10,109],[11,107.6],[12,106.6],[13,105.6],[14,112],[20,117]],{seed:152,noise:.4,wick:.4,set:{10:{o:103,c:109,h:109.4,l:102.7},11:{o:108.8,c:107.6,h:109,l:107.3},12:{o:107.6,c:106.6,h:107.9,l:106.3},13:{o:106.6,c:105.6,h:106.9,l:105.2},14:{o:105.8,c:112,h:112.4,l:105.5}}});
+  return{data:d,steps:[
+   {to:11,text:'Eine große grüne Kerze im Aufwärtstrend.'},
+   {to:14,text:'Drei kleine rote Kerzen – sie bleiben alle INNERHALB der großen grünen Kerze. Nur eine Verschnaufpause.',ov:[{t:'zone',i1:11,i2:13,col:C.gold,label:'PAUSE'}]},
+   {to:15,text:'Dann eine große grüne Kerze mit neuem Hoch: RISING THREE METHODS – der Trend geht weiter.',ov:[{t:'mark',i:14,p:d[14].h,text:'▲',col:C.up}]},
+   {to:21,text:'Die Verkäufer haben es drei Kerzen lang versucht und nicht einmal die erste Kerze geschafft.',hold:600}]};},
+ box:{was:'Ein Fortsetzungsmuster aus fünf Kerzen: große grüne Kerze, drei kleine Gegenkerzen, wieder eine große grüne Kerze.',
+  erkennen:['Große Kerze in Trendrichtung','Drei kleine Kerzen innerhalb ihrer Spanne','Fünfte Kerze schließt über dem Hoch der ersten'],
+  bedeutung:'Kurze Gewinnmitnahmen ohne echte Verkäufer – der Trend bleibt intakt.',
+  tipp:'Das bärische Gegenstück im Abwärtstrend heißt Falling Three Methods.'}});
+
+/* ---- Chartformationen ---- */
+add({id:'dreifachtop',cat:'formation',title:'Dreifach-Top',sub:'Drei Hochs auf gleicher Höhe',icon:'dtop',
+ make(){const d=build([[0,96],[6,110],[10,103],[16,109.7],[20,103],[26,109.9],[30,102.5],[32,101],[34,102.6],[40,95]],{seed:154,noise:.35,wick:.4});
+  return{data:d,steps:[
+   {to:27,text:'Der Kurs scheitert DREIMAL am selben Widerstand.',ov:[{t:'label',i:6,p:d[6].h,text:'1',col:C.down},{t:'label',i:16,p:d[16].h,text:'2',col:C.down},{t:'label',i:26,p:d[26].h,text:'3',col:C.down}]},
+   {text:'Die Tiefs dazwischen bilden die Nackenlinie.',ov:[{t:'h',p:102.8,col:C.blue,label:'NACKENLINIE',from:4,to:40,lpos:'below'}]},
+   {to:41,text:'Bruch unter die Nackenlinie – der Aufwärtstrend ist vorbei.',ov:[{t:'label',i:32,p:d[32].l,text:'BRUCH ▼',col:C.down,pos:'below'}],hold:600}]};},
+ box:{was:'Wie ein Doppeltes Top, nur mit drei Hochs auf etwa gleicher Höhe – das Gegenstück zum Dreifach-Boden.',
+  erkennen:['Drei Hochs auf gleicher Höhe','Nackenlinie durch die Tiefs dazwischen','Bestätigung beim Bruch der Nackenlinie'],
+  bedeutung:'Die Käufer scheitern dreimal – ein starkes Zeichen, dass der Widerstand hält.',
+  tipp:'Kursziel: Höhe der Formation ab dem Bruch nach unten abtragen.'}});
+
+add({id:'untertasse',cat:'formation',title:'Untertasse',sub:'Der runde Boden (Rounding Bottom)',icon:'tasse',
+ make(){const d=build([[0,116],[4,110],[8,105.5],[12,103],[16,102],[20,102.3],[24,103.6],[28,106.5],[32,111],[35,116.5],[40,123]],{seed:156,noise:.35,wick:.4});
+  return{data:d,steps:[
+   {to:21,text:'Der Abwärtstrend wird immer flacher – die Verkäufer verlieren langsam die Kraft.'},
+   {to:33,text:'Ganz langsam dreht der Kurs: ein runder Boden, die UNTERTASSE.',ov:[{t:'path',pts:[[0,115],[4,109],[8,104.5],[12,102],[16,101],[20,101.3],[24,102.6],[28,105.5],[32,110]],col:C.blue},{t:'label',i:16,p:d[16].l,text:'UNTERTASSE',col:C.blue,pos:'below'}]},
+   {text:'Der Startpunkt links ist die Nackenlinie.',ov:[{t:'h',p:116.4,col:C.down,label:'NACKENLINIE',from:0,to:38,lab:14}]},
+   {to:41,text:'Ausbruch über die Nackenlinie – ein neuer Aufwärtstrend beginnt.',ov:[{t:'label',i:37,p:d[37].h,text:'AUSBRUCH ▲',col:C.gold}],hold:600}]};},
+ box:{was:'Eine langsame, runde Bodenbildung ohne spitze Wenden – wie eine Untertasse. (Cup & Handle hat zusätzlich einen Henkel.)',
+  erkennen:['Langsam fallend, dann flach, dann langsam steigend','Keine spitzen Tiefs','Oft sinkendes Volumen in der Mitte, steigendes am Ende'],
+  bedeutung:'Ein gemächlicher Wechsel von Verkäufern zu Käufern – oft der Start eines langen Aufwärtstrends.',
+  tipp:'Untertassen brauchen Geduld: Sie bilden sich eher im Tages- und Wochenchart über Monate.'}});
+
+add({id:'diamant',cat:'formation',title:'Diamant',sub:'Erst breiter, dann enger',icon:'dia',
+ make(){const d=build([[0,96],[5,108],[7,105],[10,110],[13,103],[17,113],[21,102],[25,111],[28,104.5],[31,109],[33,106],[35,107.5],[38,102],[43,94]],{seed:158,noise:.3,wick:.35});
+  return{data:d,steps:[
+   {to:22,text:'Nach einem Anstieg werden die Schwankungen erst immer GRÖSSER …',ov:[{t:'line',a:[5,108.5],b:[17,113.5],col:C.gold},{t:'line',a:[7,104.6],b:[21,101.6],col:C.gold}]},
+   {to:36,text:'… und dann wieder KLEINER. Zusammen entsteht eine Raute: der DIAMANT.',ov:[{t:'line',a:[17,113.5],b:[31,109.5],ext:5,col:C.gold},{t:'line',a:[21,101.6],b:[33,105.6],ext:3,col:C.gold},{t:'label',i:17,p:d[17].h,text:'DIAMANT',col:C.gold}]},
+   {to:44,text:'Der Kurs bricht unten aus der Raute – am Hoch ist der Diamant ein Wendesignal nach unten.',ov:[{t:'label',i:38,p:d[38].l,text:'BRUCH ▼',col:C.down,pos:'below'}],hold:600}]};},
+ box:{was:'Eine seltene Umkehrformation: links ein sich öffnendes Dreieck, rechts ein sich schließendes – zusammen eine Raute.',
+  erkennen:['Erst höhere Hochs und tiefere Tiefs','Dann tiefere Hochs und höhere Tiefs','Meist an Hochs nach einem starken Anstieg'],
+  bedeutung:'Erst Nervosität, dann Entscheidung. Am Hoch (Diamond Top) meist bärisch, am Tief (Diamond Bottom) bullisch.',
+  tipp:'Diamanten sind schwer zu erkennen, solange sie entstehen. Warte den Ausbruch ab.'}});
+
+add({id:'megafon',cat:'formation',title:'Megafon',sub:'Broadening Formation – immer größere Wellen',icon:'mega',
+ make(){const d=build([[0,104],[4,108],[8,103],[13,110],[18,101],[24,112.5],[30,99],[34,104],[38,95]],{seed:160,noise:.3,wick:.35});
+  return{data:d,steps:[
+   {to:31,text:'Jedes Hoch ist höher – und jedes Tief ist tiefer. Die Schwankungen werden immer größer.'},
+   {text:'Die Linien laufen auseinander wie ein MEGAFON (Broadening Formation).',ov:[{t:'line',a:[4,108.4],b:[13,110.4],ext:20,col:C.down,label:'MEGAFON'},{t:'line',a:[8,102.6],b:[18,100.6],ext:20,col:C.up}]},
+   {to:39,text:'Der Markt ist nervös und ohne klare Richtung. Hier bricht er am Ende nach unten.',ov:[{t:'label',i:38,p:d[38].l,text:'BRUCH ▼',col:C.down,pos:'below'}],hold:600}]};},
+ box:{was:'Das Gegenteil eines Dreiecks: Die Linien laufen nicht zusammen, sondern auseinander.',
+  erkennen:['Höhere Hochs UND tiefere Tiefs','Mindestens zwei Berührungen je Linie','Oft an wichtigen Hochs'],
+  bedeutung:'Hohe Unsicherheit und starke Emotionen. Stops werden auf beiden Seiten abgeholt.',
+  tipp:'Sehr schwer zu handeln – viele Profis warten, bis sich der Markt wieder beruhigt hat.'}});
+
+/* ---- Indikatoren ---- */
+add({id:'vwap',cat:'tools',title:'VWAP',sub:'Der faire Durchschnittspreis des Tages',icon:'vwap',panel:'vol',
+ make(){const d=build([[0,100],[10,106],[16,102.6],[24,108.5],[30,104.6],[38,111]],{seed:162,noise:.5,wick:.5});
+  return{data:d,steps:[
+   {to:12,text:'Ein Intraday-Chart am Morgen.'},
+   {text:'Die VWAP-Linie zeigt den Durchschnittspreis des Tages – gewichtet nach Volumen. Wo viel gehandelt wurde, zählt mehr.',ov:[{t:'ser',calc:vwapCalc,col:C.gold,label:'VWAP',up:false}]},
+   {to:31,text:'Kurs über dem VWAP = Käufer im Vorteil. Rücksetzer zum VWAP werden oft gekauft.',ov:[{t:'label',i:16,p:d[16].l,text:'Test',col:C.up,pos:'below'},{t:'label',i:30,p:d[30].l,text:'Test',col:C.up,pos:'below'}]},
+   {to:39,text:'Große Händler messen am VWAP, ob sie günstig oder teuer gekauft haben.',hold:600}]};},
+ box:{was:'VWAP = volumengewichteter Durchschnittspreis. Er beginnt jeden Tag neu und zeigt, was im Schnitt bezahlt wurde.',
+  erkennen:['Kurs über VWAP = bullisch','Kurs unter VWAP = bärisch','Wird meist im Intraday-Chart genutzt'],
+  bedeutung:'Der VWAP ist der „faire Preis“ des Tages. Er wirkt oft als Unterstützung oder Widerstand.',
+  tipp:'Es gibt auch den „Anchored VWAP“: Er startet an einem selbst gewählten Punkt, z. B. an einem wichtigen Tief.'}});
+
+add({id:'ichimoku',cat:'tools',title:'Ichimoku-Wolke',sub:'Trend auf einen Blick',icon:'ichi',
+ make(){const d=build([[0,110],[25,100],[35,102],[60,120],[75,116],[89,124]],{seed:164,noise:1,wick:.8});
+  const mid=(i,n)=>i<Math.min(n,26)-1?null:(hiR(d,Math.max(0,i-n+1),i)+loR(d,Math.max(0,i-n+1),i))/2;
+  const ten=()=>d.map((_,i)=>mid(i,9)),kij=()=>d.map((_,i)=>mid(i,26));
+  const cloud=()=>{const a=Array(d.length).fill(null),b=Array(d.length).fill(null);for(let i=0;i+26<d.length;i++){const t=mid(i,9),k=mid(i,26),s=mid(i,52);if(t!=null&&k!=null)a[i+26]=(t+k)/2;if(s!=null)b[i+26]=s;}return{a,b};};
+  return{data:d,steps:[
+   {to:62,text:'Erst ein Abwärtstrend, dann die Wende nach oben.'},
+   {text:'Tenkan (blau, 9 Kerzen) und Kijun (rot, 26 Kerzen) – ähnlich wie ein schneller und ein langsamer Durchschnitt.',ov:[{t:'ser',calc:ten,col:C.blue,label:'TENKAN',up:true},{t:'ser',calc:kij,col:C.down,label:'KIJUN',up:false}]},
+   {text:'Die WOLKE (Kumo) wird 26 Kerzen in die Zukunft gezeichnet. Sie ist Unterstützung und Widerstand zugleich.',ov:[{t:'cloud',calc:cloud}],hold:3200},
+   {to:90,text:'Kurs ÜBER der Wolke = Aufwärtstrend. Unter der Wolke = Abwärtstrend. In der Wolke = unklar.',hold:600}]};},
+ box:{was:'Ichimoku ist ein komplettes Trendsystem aus Japan: zwei Linien (Tenkan, Kijun) und eine Wolke aus zwei weiteren Linien.',
+  erkennen:['Kurs über der Wolke = bullisch','Tenkan kreuzt Kijun nach oben = Kaufsignal','Grüne Wolke = Aufwärtstrend, rote = Abwärtstrend'],
+  bedeutung:'Ein Blick genügt, um Trend, Schwung und wichtige Zonen zu erkennen. Eine dicke Wolke ist eine starke Zone.',
+  tipp:'Wirkt am Anfang überladen. Starte nur mit der Wolke und nimm die Linien später dazu.'}});
+
+add({id:'pivot',cat:'tools',title:'Pivot-Punkte',sub:'Die Linien von gestern für heute',icon:'pivot',
+ make(){const keys1=[[0,100],[6,106],[11,101],[15,104]];const pre=build(keys1,{seed:166,noise:.4,wick:.4});
+  const H0=hiR(pre,0,15),L0=loR(pre,0,15),P0=(H0+L0+104)/3,R10=2*P0-L0,R20=P0+(H0-L0);
+  const d=build([...keys1,[20,R10+.1],[24,P0+.3],[29,R20-.2],[34,R10+.2],[39,R20-1]],{seed:166,noise:.4,wick:.4});
+  const H=hiR(d,0,15),Lw=loR(d,0,15),Cl=d[15].c,Pv=(H+Lw+Cl)/3,R1=2*Pv-Lw,S1=2*Pv-H,R2=Pv+(H-Lw);
+  return{data:d,steps:[
+   {to:16,text:'Gestern: Hoch, Tief und Schluss des Tages stehen fest.',ov:[{t:'rect',i1:0,i2:15,p1:Lw,p2:H,col:C.blue,label:'GESTERN'}]},
+   {text:'Daraus wird der PIVOT-PUNKT berechnet: (Hoch + Tief + Schluss) ÷ 3.',ov:[{t:'h',p:Pv,col:C.gold,label:'PIVOT (P)',from:16,to:39,lab:35,lpos:'below'}]},
+   {text:'Darüber liegen die Widerstände R1 und R2 – darunter die Unterstützung S1.',ov:[{t:'h',p:R1,col:C.down,label:'R1',from:16,to:39,lab:36,lpos:'below',dash:true},{t:'h',p:R2,col:C.down,label:'R2',from:16,to:39,lab:36,dash:true},{t:'h',p:S1,col:C.up,label:'S1',from:16,to:39,lab:36,dash:true}]},
+   {to:40,text:'Heute reagiert der Kurs oft genau an diesen Linien – weil sehr viele Trader sie im Chart haben.',hold:600}]};},
+ box:{was:'Pivot-Punkte sind feste Linien für den heutigen Tag, berechnet aus Hoch, Tief und Schluss von gestern.',
+  h2:'So wird gerechnet',erkennen:['P = (Hoch + Tief + Schluss) ÷ 3','R1 = 2 × P − Tief · S1 = 2 × P − Hoch','R2 = P + (Hoch − Tief) · S2 = P − (Hoch − Tief)'],
+  bedeutung:'Über dem Pivot ist die Tagesstimmung eher bullisch, darunter eher bärisch. R- und S-Linien dienen als Ziele.',
+  tipp:'Es gibt auch Wochen- und Monats-Pivots – sie sind für längere Trades wichtiger.'}});
+
+add({id:'obv',cat:'tools',title:'OBV',sub:'On-Balance-Volume – wohin fließt das Geld?',icon:'obv',panel:'obv',
+ make(){const vol={};[[0,5],[10,15],[20,25],[30,40]].forEach(([a,b])=>{for(let i=a+1;i<=b;i++)vol[i]=1.7;});[[5,10],[15,20],[25,30]].forEach(([a,b])=>{for(let i=a+1;i<=b;i++)vol[i]=.55;});
+  const d=build([[0,100],[5,103],[10,100.5],[15,103.2],[20,100.8],[25,103.4],[30,101.2],[34,106],[40,111]],{seed:168,noise:.3,wick:.35,vol});
+  return{data:d,steps:[
+   {to:31,text:'Der Kurs läuft seitwärts. Aber schau nach unten: Das OBV steigt!',ov:[{t:'rect',i1:0,i2:31,p1:100,p2:103.8,col:C.blue,label:'KURS: SEITWÄRTS'}]},
+   {text:'OBV = On-Balance-Volume: An steigenden Tagen wird das Volumen addiert, an fallenden abgezogen.',hold:3200},
+   {text:'Steigendes OBV bei flachem Kurs heißt: Es wird still gekauft (Akkumulation).',hold:3000},
+   {to:41,text:'Der Ausbruch folgt – das Volumen hat es vorher verraten.',ov:[{t:'label',i:34,p:d[34].h,text:'AUSBRUCH ▲',col:C.gold}],hold:600}]};},
+ box:{was:'Das OBV zählt das Volumen laufend zusammen: plus an grünen Tagen, minus an roten. Es zeigt, ob Geld hinein- oder herausfließt.',
+  erkennen:['OBV steigt = Käufer sind stärker','OBV fällt = Verkäufer sind stärker','Wichtig ist die Richtung, nicht die Zahl'],
+  bedeutung:'Das Volumen läuft dem Kurs oft voraus. Divergenzen zwischen Kurs und OBV kündigen Ausbrüche oder Wenden an.',
+  tipp:'Kurs macht ein neues Hoch, das OBV aber nicht? Dann fehlt dem Anstieg die Kraft.'}});
+
+add({id:'divergenz-bull',cat:'tools',title:'Bullische Divergenz',sub:'Kurs tiefer, RSI höher',icon:'divb',panel:'rsi',
+ make(){const d=build([[0,120],[12,102],[18,108],[22,104.5],[24,106.5],[27,102.5],[28,103.5],[30,100],[36,107],[46,116]],{seed:170,noise:.9,wick:.45});
+  const r=rsiCalc(d);const tr=(a,b)=>{let k=a;for(let i=a;i<=b;i++)if(r[i]!=null&&(r[k]==null||r[i]<r[k]))k=i;return k;};const r1=tr(14,15)&&tr(10,15),r2=tr(27,32);
+  const l1=[10,11,12,13,14].reduce((k,i)=>d[i].l<d[k].l?i:k,10),l2=[28,29,30,31,32].reduce((k,i)=>d[i].l<d[k].l?i:k,28);
+  return{data:d,steps:[
+   {to:15,text:'Erster Abverkauf: Kurs und RSI machen ein Tief.'},
+   {to:32,text:'Zweiter Abverkauf: Der Kurs macht ein TIEFERES Tief …',ov:[{t:'line',a:[l1,d[l1].l],b:[l2,d[l2].l],col:C.aqua}]},
+   {text:'… aber der RSI macht ein HÖHERES Tief. Das ist eine bullische DIVERGENZ.',ov:[{t:'pline',a:[r1,r[r1]],b:[r2,r[r2]],col:C.aqua,label:'RSI: HÖHER'}],hold:3000},
+   {to:47,text:'Der Verkaufsdruck lässt nach – der Kurs dreht nach oben.',hold:600}]};},
+ box:{was:'Das Gegenstück zur bärischen Divergenz: Der Kurs fällt auf ein neues Tief, der RSI aber nicht mehr.',
+  erkennen:['Kurs: tieferes Tief','RSI: höheres Tief','Am stärksten, wenn der RSI beim ersten Tief unter 30 lag'],
+  bedeutung:'Die Verkäufer drücken den Kurs noch tiefer, haben aber weniger Kraft als zuvor – eine Wende wird wahrscheinlicher.',
+  tipp:'Auch hier gilt: erst auf eine Bestätigung im Kurs warten, z. B. den Bruch des letzten kleinen Hochs.'}});
+
+/* ---- Risiko & Praxis ---- */
+add({id:'orderarten',cat:'risiko',title:'Order-Arten',sub:'Market, Limit und Stop',icon:'order',
+ make(){const d=build([[0,104],[8,108],[14,103.2],[20,109],[26,112.5],[32,110]],{seed:172,noise:.4,wick:.4});
+  return{data:d,steps:[
+   {to:9,text:'Du willst kaufen. Der Kurs steht bei 108.'},
+   {text:'MARKET-ORDER: Du kaufst sofort zum aktuellen Preis. Schnell – aber du nimmst, was der Markt gerade gibt.',ov:[{t:'label',i:8,p:d[8].h,text:'MARKET: sofort',col:C.blue}],hold:3000},
+   {text:'LIMIT-ORDER: Du legst deinen Wunschpreis fest (hier 104) und wartest. Sie wird nur ausgeführt, wenn der Kurs dorthin kommt.',ov:[{t:'h',p:104,col:C.up,label:'LIMIT-KAUF 104',from:8,to:32,lab:20,lpos:'below'}],hold:3000},
+   {to:15,text:'Der Kurs fällt auf 104 – die Limit-Order wird gefüllt. 4 € günstiger als mit Market!',ov:[{t:'mark',i:14,p:104,text:'GEFÜLLT ✓',col:C.up,pos:'below'}]},
+   {text:'STOP-ORDER: Sie wird erst aktiv, wenn ein Preis erreicht ist – zum Beispiel als Stop-Loss bei 101.',ov:[{t:'h',p:101,col:C.down,label:'STOP-LOSS 101',from:14,to:32,lab:20,lpos:'below'}],hold:3000},
+   {to:33,text:'Der Trade läuft. Merke: Limit = besserer Preis, aber keine Garantie auf Ausführung.',hold:600}]};},
+ box:{was:'Mit der Order-Art legst du fest, WIE dein Kauf oder Verkauf ausgeführt wird.',
+  h2:'Die drei wichtigsten',erkennen:['Market: sofort zum aktuellen Preis','Limit: nur zu deinem Preis oder besser','Stop: wird erst beim Erreichen eines Preises ausgelöst'],
+  bedeutung:'Market ist sicher in der Ausführung, Limit sicher im Preis. Stop-Orders schützen dich oder steigen bei Ausbrüchen ein.',
+  tipp:'Bei wenig Handel kann eine Market-Order deutlich schlechter ausgeführt werden (Slippage). Bei Limit-Orders sind die Gebühren oft niedriger.'}});
+
+add({id:'longshort',cat:'risiko',title:'Long & Short',sub:'Auf steigende oder fallende Kurse setzen',icon:'ls',
+ make(){const d=build([[0,100],[4,102],[14,112],[18,113],[22,111],[32,100.5],[36,99.5]],{seed:174,noise:.4,wick:.4});
+  return{data:d,steps:[
+   {to:5,text:'Du erwartest steigende Kurse.'},
+   {text:'LONG: Du kaufst und setzt auf steigende Kurse. Der Stop liegt UNTER dem Einstieg.',ov:[{t:'pos',i1:4,i2:15,entry:102,stop:99,target:111,tag:'LONG'}],hold:2400},
+   {to:16,text:'Der Kurs steigt – der Long gewinnt.'},
+   {to:23,text:'Jetzt erwartest du fallende Kurse.'},
+   {text:'SHORT: Du setzt auf fallende Kurse (z. B. mit Futures). Der Stop liegt hier ÜBER dem Einstieg!',ov:[{t:'pos',i1:22,i2:36,entry:111,stop:114,target:102,tag:'SHORT'}],hold:2400},
+   {to:37,text:'Der Kurs fällt – der Short gewinnt.',hold:600}]};},
+ box:{was:'Long heißt: Du verdienst, wenn der Kurs steigt. Short heißt: Du verdienst, wenn der Kurs fällt.',
+  erkennen:['Long: kaufen, später teurer verkaufen','Short: geliehen verkaufen, später günstiger zurückkaufen','Short geht nur mit Futures, CFDs oder Margin'],
+  bedeutung:'Mit Shorts kannst du auch in fallenden Märkten Geld verdienen oder ein Depot absichern.',
+  tipp:'Achtung: Ein Kurs kann höchstens auf null fallen, aber unbegrenzt steigen. Ein Short ohne Stop-Loss ist deshalb besonders gefährlich.'}});
+
+add({id:'teilgewinne',cat:'risiko',title:'Teilgewinne mitnehmen',sub:'Ziel 1, Ziel 2 und Break-even',icon:'tp',
+ make(){const d=build([[0,100],[6,104],[10,102],[18,110.4],[22,108.5],[30,116.6],[34,112],[38,108]],{seed:176,noise:.4,wick:.4});
+  return{data:d,steps:[
+   {to:11,text:'Einstieg bei 102, Stop-Loss bei 99. Risiko: 3 €.',ov:[{t:'h',p:102,col:C.blue,label:'EINSTIEG',from:10,to:38,lab:26,lpos:'below'},{t:'h',p:99,col:C.down,label:'STOP',from:10,to:19,lpos:'below'}]},
+   {text:'Statt eines Ziels planst du zwei: Ziel 1 bei 108, Ziel 2 bei 114.',ov:[{t:'h',p:108,col:C.up,label:'ZIEL 1',from:10,to:38,lab:11,dash:true},{t:'h',p:114,col:C.up,label:'ZIEL 2',from:10,to:38,lab:11,dash:true}]},
+   {to:19,text:'Ziel 1 erreicht: Du verkaufst die HÄLFTE und ziehst den Stop auf den Einstieg (Break-even).',ov:[{t:'mark',i:17,p:108,text:'½ VERKAUFT ✓',col:C.gold,pos:'below'}]},
+   {to:31,text:'Der Rest läuft jetzt ohne Risiko weiter bis Ziel 2.',ov:[{t:'mark',i:29,p:114,text:'REST VERKAUFT ✓',col:C.gold,pos:'below'}]},
+   {to:39,text:'Der Kurs dreht danach – dein Gewinn ist längst gesichert.',hold:600}]};},
+ box:{was:'Du verkaufst deine Position nicht auf einmal, sondern in Teilen an mehreren Zielen.',
+  h2:'So machst du es',erkennen:['Ziel 1 nahe (z. B. CRV 1 : 2): einen Teil verkaufen','Stop auf den Einstieg ziehen (Break-even)','Rest bis Ziel 2 laufen lassen oder Stop nachziehen'],
+  bedeutung:'Du sicherst früh Gewinn und bleibst trotzdem dabei, falls der Trend weiterläuft. Das nimmt viel Druck.',
+  tipp:'Der Stop auf Break-even ist kein Muss. Zu früh nachgezogen, wirst du bei einem normalen Rücksetzer ausgestoppt.'}});
+
+add({id:'tradingplan',cat:'risiko',title:'Trading-Plan & Tagebuch',sub:'Drei Fragen vor jedem Trade',icon:'plan',
+ make(){const d=build([[0,100],[8,110],[13,105],[15,106.5],[24,115],[28,113]],{seed:178,noise:.4,wick:.4});
+  return{data:d,steps:[
+   {to:14,text:'FRAGE 1: Passt der Trend? Ja – höhere Hochs und höhere Tiefs.',ov:[{t:'mark',i:8,p:d[8].h,text:'1 TREND ✓',col:C.up}]},
+   {to:16,text:'FRAGE 2: Gibt es ein Signal an einer Zone? Ja – Rücksetzer an die Unterstützung.',ov:[{t:'h',p:105,col:C.blue,from:5,to:16,noTag:true,dash:true},{t:'mark',i:13,p:d[13].l,text:'2 ZONE ✓',col:C.blue,pos:'below'}]},
+   {text:'FRAGE 3: Wo sind Einstieg, Stop und Ziel – und passt das CRV? Erst dann wird gehandelt.',ov:[{t:'pos',i1:15,i2:28,entry:106.5,stop:103.5,target:114}],hold:3000},
+   {to:29,text:'Nach dem Trade ins TAGEBUCH: Datum, Setup, Ergebnis, Gefühl – und ein Screenshot.',ov:[{t:'label',i:24,p:d[24].h,text:'INS TAGEBUCH ✎',col:C.gold}]},
+   {text:'Nach 20 Trades siehst du schwarz auf weiß, was funktioniert – und was nicht.',hold:1500}]};},
+ box:{was:'Ein Trading-Plan sind deine festen Regeln: Was handelst du, wann steigst du ein, wie viel riskierst du, wann hörst du auf?',
+  h2:'Das gehört hinein',erkennen:['Deine Setups (z. B. Rücksetzer im Trend)','Risiko pro Trade und pro Tag','Regeln für Einstieg, Stop, Ziel und Pausen'],
+  bedeutung:'Der Plan schützt dich vor spontanen Bauchentscheidungen. Das Tagebuch zeigt, ob du dich daran hältst.',
+  tipp:'Schreib im Tagebuch auch auf, wie du dich gefühlt hast. Die meisten Fehler haben mit Emotionen zu tun, nicht mit dem Chart.'}});
+
+add({id:'drawdown',cat:'risiko',title:'Verlustserien & Drawdown',sub:'Warum kleines Risiko dich rettet',icon:'dd',style:'line',
+ make(){const seq='WWLWLLLLLLLLWWLWWLWW',A=[100],B=[100];for(const s of seq){A.push(A[A.length-1]*(s==='W'?1.015:.99));B.push(B[B.length-1]*(s==='W'?1.15:.9));}
+  const d=A.map((c,i)=>{const o=i?A[i-1]:c;return{o,c,h:Math.max(o,c),l:Math.min(o,c),v:40};});
+  const pk=4,tr=12;
+  return{data:d,steps:[
+   {to:5,text:'Die blaue Linie ist dein Konto (Start = 100 %). Du riskierst 1 % pro Trade.'},
+   {to:13,text:'Dann 8 Verluste hintereinander – das passiert jedem irgendwann. Mit 1 % Risiko verlierst du nur rund 8 %.',ov:[{t:'label',i:9,p:A[9],text:'8 VERLUSTE',col:C.blue,pos:'below'}]},
+   {text:'Dieselben Trades mit 10 % Risiko: Das Konto bricht ein. Dieser Rückgang vom Hoch heißt DRAWDOWN.',ov:[{t:'ser',calc:()=>B,col:C.down},{t:'label',i:4,p:B[4],text:'10 % RISIKO',col:C.down},{t:'arrow',a:[tr+.6,B[pk]],b:[tr+.6,B[tr]],col:C.down,label:'−'+Math.round((1-B[tr]/B[pk])*100)+' %'}],hold:3400},
+   {text:'Nach −50 % brauchst du +100 %, nur um wieder am Ausgangspunkt zu sein.',hold:3000},
+   {to:21,text:'Kleines Risiko pro Trade = du überstehst Verlustserien und bleibst im Spiel.',hold:600}]};},
+ box:{was:'Der Drawdown ist der Rückgang deines Kontos vom letzten Höchststand bis zum Tief – in Prozent.',
+  h2:'So viel brauchst du zurück',erkennen:['−10 % → +11 % nötig','−25 % → +33 % nötig','−50 % → +100 % nötig · −75 % → +300 % nötig'],
+  bedeutung:'Verlustserien sind normal, auch bei guten Strategien. Entscheidend ist, dass dein Konto sie übersteht.',
+  tipp:'Lege eine Notbremse fest, z. B.: Bei −10 % im Monat Positionsgröße halbieren oder pausieren.'}});
+
+/* ---- Fortgeschritten ---- */
+add({id:'elliott',cat:'profi',title:'Elliott-Wellen',sub:'5 Wellen hoch, 3 Wellen Korrektur',icon:'ell',
+ make(){const d=build([[0,100],[6,108],[10,104],[20,120],[25,113],[32,126],[37,117],[41,121],[46,111]],{seed:180,noise:.35,wick:.4});
+  const H=i=>d[i].h,L=i=>d[i].l;
+  return{data:d,steps:[
+   {to:11,text:'Welle 1: der erste Anstieg. Welle 2: die Korrektur – sie darf NIE unter den Start von Welle 1 fallen.',ov:[{t:'mark',i:6,p:H(6),text:'1',col:C.blue},{t:'mark',i:10,p:L(10),text:'2',col:C.blue,pos:'below'}]},
+   {to:21,text:'Welle 3: meist die längste und stärkste. Sie ist nie die kürzeste der drei Antriebswellen.',ov:[{t:'mark',i:20,p:H(20),text:'3',col:C.up}]},
+   {to:26,text:'Welle 4: wieder eine Korrektur. Sie darf nicht in den Bereich von Welle 1 hineinlaufen.',ov:[{t:'h',p:H(6),col:C.mute,label:'HOCH WELLE 1',from:6,to:27,dash:true,noTag:true,lab:12,lpos:'below'},{t:'mark',i:25,p:L(25),text:'4',col:C.blue,pos:'below'}]},
+   {to:33,text:'Welle 5: der letzte Anstieg – oft schon mit weniger Kraft (Divergenz!).',ov:[{t:'mark',i:32,p:H(32),text:'5',col:C.blue}]},
+   {to:47,text:'Danach die Korrektur in drei Wellen: A, B, C.',ov:[{t:'mark',i:37,p:L(37),text:'A',col:C.down,pos:'below'},{t:'mark',i:41,p:H(41),text:'B',col:C.down},{t:'mark',i:46,p:L(46),text:'C',col:C.down,pos:'below'},
+     {t:'path',pts:[[0,L(0)],[6,H(6)],[10,L(10)],[20,H(20)],[25,L(25)],[32,H(32)],[37,L(37)],[41,H(41)],[46,L(46)]],col:C.gold}],hold:600}]};},
+ box:{was:'Nach der Elliott-Wellen-Theorie läuft ein Trend in 5 Wellen (1–5) und die Korrektur danach in 3 Wellen (A–B–C).',
+  h2:'Die drei festen Regeln',erkennen:['Welle 2 fällt nie unter den Start von Welle 1','Welle 3 ist nie die kürzeste von 1, 3 und 5','Welle 4 läuft nicht in den Bereich von Welle 1'],
+  bedeutung:'Wer weiß, in welcher Welle der Markt steckt, kann abschätzen, was als Nächstes kommt. Welle 3 ist die beliebteste zum Handeln.',
+  tipp:'Wellen zählen ist nicht eindeutig – zwei Trader zählen oft verschieden. Nutze Elliott als grobe Landkarte und kombiniere es mit Fibonacci.'}});
+
+add({id:'volumeprofile',cat:'profi',title:'Volume Profile',sub:'Bei welchem Preis wurde gehandelt?',icon:'vp',panel:'vol',
+ make(){const d=build([[0,100],[6,106],[10,104],[24,105.5],[28,111],[32,109],[38,105],[42,108.5]],{seed:182,noise:.7,wick:.5});
+  const v=vpCalc(d,14);
+  return{data:d,steps:[
+   {to:33,text:'Das normale Volumen (unten) zeigt, WANN viel gehandelt wurde.'},
+   {text:'Das VOLUME PROFILE zeigt, bei WELCHEM PREIS viel gehandelt wurde – als Balken an der Seite.',ov:[{t:'vp',bins:14}],hold:3200},
+   {text:'Der längste Balken ist der POC (Point of Control): der Preis mit dem meisten Volumen.',ov:[{t:'h',p:v.poc,col:C.gold,label:'POC',from:0,to:42,lab:1,dash:true}],hold:3000},
+   {to:43,text:'Der Kurs kommt zum POC zurück und reagiert dort: Viel Volumen wirkt wie ein Magnet – und wie eine Zone.',ov:[{t:'label',i:38,p:d[38].l,text:'Reaktion',col:C.up,pos:'below'}],hold:600}]};},
+ box:{was:'Das Volume Profile verteilt das Volumen nicht auf die Zeit, sondern auf die Preise. So sieht man, wo der Markt „zu Hause“ ist.',
+  erkennen:['POC: Preis mit dem meisten Volumen','Dicke Bereiche (HVN): der Kurs bleibt dort gerne','Dünne Bereiche (LVN): der Kurs läuft schnell durch'],
+  bedeutung:'Bereiche mit viel Volumen sind starke Unterstützungen und Widerstände. Durch Bereiche mit wenig Volumen geht es oft sehr schnell.',
+  tipp:'Der Bereich, in dem rund 70 % des Volumens liegen, heißt Value Area. Ihre Grenzen (VAH und VAL) sind beliebte Marken.'}});
+
+add({id:'sweep-bestaetigung',cat:'profi',title:'Sweep mit Bestätigung',sub:'Vom Stop-Hunt zum Einstieg',icon:'sweep',
+ make(){const d=build([[0,110],[5,102],[9,107],[14,102.2],[18,106.5],[22,102.1],[23,103],[28,108.4],[31,104.2],[38,116]],{seed:184,noise:.35,wick:.35,set:{23:{o:102.3,c:103,h:103.3,l:99}}});
+  const hh=hiR(d,17,19);
+  return{data:d,steps:[
+   {to:23,text:'Gleiche Tiefs – darunter liegen die Stops (Liquidität).',ov:[{t:'h',p:102,col:C.gold,label:'GLEICHE TIEFS',from:3,to:26,lab:3,noTag:true}]},
+   {to:24,text:'Der Sweep: Ein Docht holt die Stops ab. Aber NICHT sofort kaufen – ein Sweep allein reicht nicht!',ov:[{t:'zone',i1:23,i2:23,col:C.orange,label:'SWEEP',below:true}]},
+   {to:29,text:'Die Bestätigung: Der Kurs bricht über das letzte Hoch – die Struktur dreht nach oben (CHoCH).',ov:[{t:'h',p:hh,col:C.mute,from:18,to:29,dash:true,noTag:true},{t:'label',i:27,p:d[27].h,text:'CHoCH ▲',col:C.up}]},
+   {to:32,text:'Einstieg beim Rücksetzer. Der Stop liegt unter dem Sweep-Docht.',ov:[{t:'pos',i1:31,i2:38,entry:104.4,stop:98.6,target:116}]},
+   {to:39,text:'Sweep + Strukturbruch + Rücksetzer – drei Schritte statt eines blinden Kaufs.',hold:600}]};},
+ box:{was:'Ein Einstiegs-Modell in drei Schritten: Liquidität wird abgeholt (Sweep), die Struktur dreht (CHoCH), dann Einstieg beim Rücksetzer.',
+  h2:'Die drei Schritte',erkennen:['1. Sweep: Docht unter gleiche Tiefs, Schluss wieder darüber','2. Bestätigung: Bruch des letzten kleinen Hochs','3. Einstieg beim Rücksetzer, Stop unter dem Docht'],
+  bedeutung:'Die Bestätigung filtert viele Fehlsignale heraus. Du kaufst erst, wenn die Käufer wirklich übernommen haben.',
+  tipp:'Oft entsteht beim Strukturbruch ein Fair Value Gap oder ein Order Block – ideale Zonen für den Einstieg beim Rücksetzer.'}});
+
+add({id:'sk-short',cat:'profi',title:'SK-System Short',sub:'Die Struktur 0-A-B-C nach unten',icon:'sks2',
+ make(){const d=build([[0,112],[6,124],[13,112],[19,119.5],[23,111.5],[28,102],[34,111.6],[40,98]],{seed:186,noise:.4,wick:.4});
+  const p0=d[6].h,pA=d[13].l,pB=d[19].h,iC=[26,27,28,29,30].reduce((k,i)=>d[i].l<d[k].l?i:k,26),pC=d[iC].l;
+  return{data:d,steps:[
+   {to:7,text:'Ein Aufwärtstrend endet in einem höheren Hoch – das ist Punkt 0.',ov:[{t:'mark',i:6,p:p0,text:'0',col:C.blue}]},
+   {to:14,text:'Der Kurs fällt bis Punkt A.',ov:[{t:'mark',i:13,p:pA,text:'A',col:C.blue,pos:'below'}]},
+   {to:20,text:'B: der gescheiterte Versuch, 0 zu überschreiten. B muss mindestens 50 % von 0→A erreichen.',ov:[{t:'h',p:pA+(p0-pA)*.5,col:C.mute,label:'50 % 0→A',from:6,to:21,dash:true,lab:7,noTag:true},{t:'mark',i:19,p:pB,text:'B',col:C.blue}]},
+   {to:24,text:'Bruch von A nach unten! Erst jetzt ist die Short-Struktur aktiv.',ov:[{t:'h',p:pA,col:C.gold,from:13,to:26,noTag:true},{t:'label',i:23,p:d[23].l,text:'BRUCH A ▼',col:C.down,pos:'below'}]},
+   {to:iC+1,text:'Der Kurs fällt weiter bis C.',ov:[{t:'mark',i:iC,p:pC,text:'C',col:C.blue,pos:'below'}]},
+   {text:'Fib von B nach C: Short-Einstiege bei 50 / 55,9 / 61,8 / 66,7 %, Stop-Loss bei 78,6 %.',ov:[{t:'fib',i1:19,p1:pB,i2:iC,p2:pC,levels:[0,.5,.559,.618,.667,.786,1],zone:[.5,.667],zoneLabel:'EINSTIEGSZONE'}]},
+   {to:41,text:'Der Kurs läuft in die Zone, wird abgelehnt – und der Abwärtstrend geht weiter.',hold:600}]};},
+ box:{was:'Das SK-System gespiegelt für fallende Kurse: 0 = höheres Hoch, A = Tief, B = gescheiterter Versuch nach oben, C = neues Tief nach dem Bruch von A.',
+  h2:'Die Regeln',erkennen:['B erreicht mindestens 50 % von 0→A, bleibt aber unter 0','Erst der Bruch von A aktiviert die Struktur','Wird B überschritten, ist die Struktur ungültig'],
+  bedeutung:'Nach dem Bruch von A wird Fibonacci von B nach C gezogen. In der Zone 50–66,7 % wird der Short gesucht, 78,6 % ist der Stop.',
+  tipp:'Solange A nicht gebrochen ist, wird nicht gehandelt – nur gewartet.'}});
+
 LESSONS.sort((a,b)=>Object.keys(CATS).indexOf(a.cat)-Object.keys(CATS).indexOf(b.cat));
 
 /* ============ Mini-Icons ============ */
@@ -1055,6 +1439,35 @@ function icon(k){
   zone:`<rect x="3" y="20" width="26" height="6" fill="${hexA('#1fcf8f',.3)}" stroke="${g}" stroke-dasharray="2 2"/><polyline points="3,10 8,22 11,6 18,8 22,22 29,4" fill="none" stroke="#9aa6b6" stroke-width="1.4"/>`,
   ob:c(10,18,24,17,25,r)+c(17,24,10,9,25,g)+`<rect x="6" y="17" width="23" height="8" fill="${hexA('#b388ff',.25)}"/>`,
   fvg:c(8,26,22,20,27,g)+c(16,22,8,6,23,g)+c(24,9,5,3,14,g)+`<rect x="4" y="14" width="25" height="6" fill="${hexA('#f5c542',.35)}"/>`,
+  arten:`<polyline points="3,22 8,14 12,18 16,9" fill="none" stroke="${b}" stroke-width="1.6"/>`+c(22,20,10,7,23,g)+c(28,12,17,9,20,r),
+  mtf:c(6,22,18,16,24,g)+c(11,18,20,16,22,r)+c(16,20,13,11,21,g)+c(21,13,10,8,15,g)+`<rect x="3" y="9" width="21" height="14" fill="none" stroke="${y}" stroke-dasharray="2 2"/>`,
+  seit:`<rect x="3" y="10" width="26" height="12" fill="${hexA('#4c9aff',.14)}" stroke="${b}" stroke-dasharray="2 2"/><polyline points="3,16 7,11 11,21 15,11 19,21 23,11 27,20" fill="none" stroke="#9aa6b6" stroke-width="1.3"/>`,
+  gap:c(9,24,19,18,25,g)+c(22,12,6,5,13,g)+`<rect x="5" y="13" width="22" height="5" fill="${hexA('#f5c542',.4)}"/>`,
+  log:`<path d="M3 28 C18 27 25 20 29 4" fill="none" stroke="#9aa6b6" stroke-width="1.4" stroke-dasharray="2 2"/><line x1="3" y1="27" x2="29" y2="5" stroke="${y}" stroke-width="1.8"/>`,
+  pin:c(16,10,8,6,27,g)+`<line x1="4" y1="25" x2="28" y2="25" stroke="${y}" stroke-dasharray="2 2"/>`,
+  spin:c(11,14,17,6,26,g)+c(21,17,14,7,25,r),
+  pierce:c(11,7,22,6,23,r)+c(20,25,12,11,26,g),
+  dcloud:c(11,24,9,8,25,g)+c(20,6,19,5,20,r),
+  baby:c(8,6,15,5,16,r)+c(16,24,24,22,27,y)+c(24,17,8,7,18,g),
+  three:c(6,24,10,9,25,g)+c(12,11,14,10,15,r)+c(17,14,17,13,18,r)+c(22,17,20,16,21,r)+c(28,20,5,4,21,g),
+  dtop:`<polyline points="2,28 7,6 11,18 16,6 20,18 25,6 30,26" fill="none" stroke="${r}" stroke-width="1.7"/>`,
+  tasse:`<path d="M3 6 C6 30 26 30 29 6" fill="none" stroke="${b}" stroke-width="1.9"/>`,
+  dia:`<polygon points="3,16 16,5 29,16 16,27" fill="${hexA('#f5c542',.15)}" stroke="${y}" stroke-width="1.5"/>`,
+  mega:`<line x1="3" y1="13" x2="29" y2="4" stroke="${r}" stroke-width="1.5"/><line x1="3" y1="19" x2="29" y2="28" stroke="${g}" stroke-width="1.5"/>`,
+  vwap:`<polyline points="3,24 8,14 12,19 18,9 23,13 29,5" fill="none" stroke="#9aa6b6" stroke-width="1.3"/><path d="M3 22 C12 20 20 16 29 12" fill="none" stroke="${y}" stroke-width="1.8"/>`,
+  ichi:`<path d="M3 20 C10 22 16 14 29 10 L29 18 C18 20 12 26 3 25Z" fill="${hexA('#1fcf8f',.3)}" stroke="${g}" stroke-width="1"/><polyline points="3,14 10,16 17,8 29,4" fill="none" stroke="${b}" stroke-width="1.5"/>`,
+  pivot:`<line x1="3" y1="7" x2="29" y2="7" stroke="${r}" stroke-dasharray="2 2"/><line x1="3" y1="16" x2="29" y2="16" stroke="${y}" stroke-width="1.6"/><line x1="3" y1="25" x2="29" y2="25" stroke="${g}" stroke-dasharray="2 2"/>`,
+  obv:`<polyline points="3,14 9,11 14,14 20,11 26,13" fill="none" stroke="#9aa6b6" stroke-width="1.3"/><polyline points="3,28 10,25 16,23 22,20 29,17" fill="none" stroke="#b388ff" stroke-width="1.8"/>`,
+  divb:`<line x1="5" y1="20" x2="27" y2="27" stroke="#00e5ff" stroke-width="1.6"/><line x1="5" y1="10" x2="27" y2="5" stroke="#00e5ff" stroke-width="1.6" stroke-dasharray="2 2"/>`,
+  order:`<line x1="3" y1="9" x2="29" y2="9" stroke="${b}" stroke-width="1.5"/><line x1="3" y1="17" x2="29" y2="17" stroke="${g}" stroke-width="1.5" stroke-dasharray="3 2"/><line x1="3" y1="25" x2="29" y2="25" stroke="${r}" stroke-width="1.5" stroke-dasharray="3 2"/>`,
+  ls:`<polygon points="9,6 15,16 3,16" fill="${g}"/><polygon points="23,26 29,16 17,16" fill="${r}"/>`,
+  tp:`<line x1="3" y1="8" x2="29" y2="8" stroke="${g}" stroke-dasharray="2 2"/><line x1="3" y1="16" x2="29" y2="16" stroke="${g}" stroke-dasharray="2 2"/><polyline points="3,27 10,20 14,23 22,12 29,7" fill="none" stroke="${y}" stroke-width="1.7"/>`,
+  plan:`<rect x="7" y="4" width="18" height="24" rx="2" fill="none" stroke="#9aa6b6" stroke-width="1.4"/><path d="M10 11l2 2 4-4M10 18l2 2 4-4" fill="none" stroke="${g}" stroke-width="1.5"/><line x1="18" y1="24" x2="22" y2="24" stroke="${y}" stroke-width="1.5"/>`,
+  dd:`<polyline points="3,10 9,6 13,9 22,26 29,18" fill="none" stroke="${r}" stroke-width="1.7"/><polyline points="3,12 9,10 13,11 22,14 29,11" fill="none" stroke="${b}" stroke-width="1.5"/>`,
+  ell:`<polyline points="2,26 7,18 10,22 17,8 20,13 24,4 27,12 29,9 31,16" fill="none" stroke="${y}" stroke-width="1.6"/>`,
+  vp:[10,16,24,18,9,6].map((w,i)=>`<rect x="${29-w}" y="${4+i*4.2}" width="${w}" height="3.2" fill="${i===2?y:hexA('#4c9aff',.6)}"/>`).join(''),
+  sweep:`<line x1="3" y1="20" x2="29" y2="20" stroke="${y}" stroke-dasharray="2 2"/><polyline points="3,10 8,20 12,14 16,20 19,28 22,16 25,19 29,6" fill="none" stroke="${g}" stroke-width="1.5"/>`,
+  sks2:`<polyline points="3,22 8,6 15,20 20,12 29,28" fill="none" stroke="${b}" stroke-width="1.7"/><rect x="18" y="14" width="11" height="5" fill="${hexA('#f5c542',.35)}"/>`,
   vol:[6,8,5,7,6,16,22,12].map((h,i)=>`<rect x="${3+i*3.4}" y="${29-h}" width="2.4" height="${h}" fill="${i>4?y:'#5d6b7e'}"/>`).join('')
  };
  return `<svg width="30" height="30" viewBox="0 0 32 32">${P[k]||''}</svg>`;
@@ -1101,6 +1514,9 @@ function prepare(L){
   if(o.t==='ema')o._s=emaCalc(d.map(x=>x.c),o.n);
   if(o.t==='bb'){o._b=bbCalc(d,o.n);o._b.forEach(b=>{if(b){take(b.u);take(b.l);}});}
   if(o.t==='rect'){take(o.p1);take(o.p2);}
+  if(o.t==='ser'){o._s=o.calc(d);o._s.forEach(take);}
+  if(o.t==='cloud'){o._c=o.calc(d);o._c.a.forEach(take);o._c.b.forEach(take);}
+  if(o.t==='vp'){o._v=vpCalc(d,o.bins||14);}
   if(o.t==='cross'){const f=smaCalc(d,o.f),s=smaCalc(d,o.s);o._f=f;o._i=-1;
     for(let i=o.s;i<d.length;i++){if(f[i-1]!=null&&s[i-1]!=null&&f[i-1]<=s[i-1]&&f[i]>s[i]){o._i=i;o._p=f[i];break;}}}
  }));
@@ -1109,6 +1525,8 @@ function prepare(L){
  if(L.panel==='macd')L.macd=macdCalc(d);
  if(L.panel==='stoch')L.stoch=stochCalc(d);
  if(L.panel==='atr')L.atr=atrCalc(d);
+ if(L.panel==='obv')L.obv=obvCalc(d);
+ L.ha=haCalc(d);
 }
 function buildTL(L){
  const tl={steps:[],cseg:[],ovs:[],total:0};
@@ -1117,7 +1535,7 @@ function buildTL(L){
  L.steps.forEach((s,si)=>{
   tl.steps.push({t:T,text:s.text});
   if(s.to!=null&&s.to>shown){const d=Math.max(450,(s.to-shown)*95);tl.cseg.push({t0:T,t1:T+d,from:shown,to:s.to});T+=d;shown=s.to;}
-  (s.ov||[]).forEach(o=>{const d=o.t==='fib'?1800:(['line','h','arrow','sma','ema','path','pos','rect','bb','pline'].includes(o.t)?1000:480);tl.ovs.push({o,t0:T,t1:T+d});T+=d+140;});
+  (s.ov||[]).forEach(o=>{const d=(o.t==='fib'||o.t==='agg')?1800:(['line','h','arrow','sma','ema','path','pos','rect','bb','pline','ser','cloud','vp','log'].includes(o.t)?1000:480);tl.ovs.push({o,t0:T,t1:T+d});T+=d+140;});
   T+=s.hold??2300;
  });
  tl.total=T;return tl;
@@ -1176,10 +1594,10 @@ window.addEventListener('resize',resize);
 const CATINFO={
  basis:{d:'Kerzen lesen, Trends, Linien und Zonen – das Fundament von allem.',acc:'var(--blue)',hex:'#4c9aff'},
  kerzen:{d:'Einzelne Kerzen und Kombinationen, die Wenden ankündigen.',acc:'var(--up)',hex:'#1fcf8f'},
- formation:{d:'Große Muster im Chart: Schulter-Kopf-Schulter, W, M, Dreiecke, Flaggen, Keile und mehr.',acc:'var(--gold)',hex:'#f5c542'},
- tools:{d:'Fibonacci, gleitende Durchschnitte, RSI und Volumen.',acc:'var(--purple)',hex:'#b388ff'},
- risiko:{d:'Stop-Loss, CRV, Positionsgröße, Hebel und Psychologie.',acc:'var(--down)',hex:'#f0605d'},
- profi:{d:'SK-System, Angebot & Nachfrage, Order Blocks und Fair Value Gaps.',acc:'var(--orange)',hex:'#ff9f43'}};
+ formation:{d:'Große Muster im Chart: Schulter-Kopf-Schulter, W, M, Dreiecke, Flaggen, Keile, Diamant und mehr.',acc:'var(--gold)',hex:'#f5c542'},
+ tools:{d:'Fibonacci, Durchschnitte, RSI, MACD, VWAP, Ichimoku und mehr.',acc:'var(--purple)',hex:'#b388ff'},
+ risiko:{d:'Stop-Loss, CRV, Positionsgröße, Hebel, Order-Arten und Psychologie.',acc:'var(--down)',hex:'#f0605d'},
+ profi:{d:'SK-System, Elliott-Wellen, Order Blocks, Fair Value Gaps, Volume Profile.',acc:'var(--orange)',hex:'#ff9f43'}};
 const CATICON={basis:'trend',kerzen:'morning',formation:'sks',tools:'fib',risiko:'crv',profi:'sk'};
 const bigIcon=k=>icon(k).replace('width="30" height="30"','width="58" height="58"');
 function showHome(){
@@ -1227,8 +1645,20 @@ function runCalc(){const gv=i=>num(document.getElementById(i).value),k=gv('k_kon
  <div style="grid-column:1/-1"><span>EINORDNUNG</span>${share<=100?`Die Position nutzt ${de(share,0)} % deines Kontos – kein Hebel nötig.`:`Die Position ist größer als dein Konto – du bräuchtest ca. ${de(lev,1)}× Hebel. Lieber einen engeren, sinnvollen Stop wählen oder weniger kaufen.`} ${e<s?'<br>(Stop über dem Einstieg = Short-Trade.)':''}</div>`;}
 
 /* ============ Quiz ============ */
-const QZ={insidebar:[11,12],harami:[12,13],'tweezer-bottom':[12,13],'tweezer-top':[12,13],marubozu:[13,13],hangingman:[13,13],invhammer:[13,13],kraehen:[12,14],doji:[13,13],hammer:[13,13],shootingstar:[13,13],'engulfing-bull':[12,13],'engulfing-bear':[12,13],morningstar:[11,13],eveningstar:[11,13],soldaten:[12,14]};
+const QZ={pinbar:[15,15],spinningtop:[13,14],piercing:[12,13],darkcloud:[12,13],abandonedbaby:[11,13],threemethods:[10,14],insidebar:[11,12],harami:[12,13],'tweezer-bottom':[12,13],'tweezer-top':[12,13],marubozu:[13,13],hangingman:[13,13],invhammer:[13,13],kraehen:[12,14],doji:[13,13],hammer:[13,13],shootingstar:[13,13],'engulfing-bull':[12,13],'engulfing-bear':[12,13],morningstar:[11,13],eveningstar:[11,13],soldaten:[12,14]};
 const TQ=[
+ {q:'Welche Chartart zeigt NUR die Schlusskurse?',a:['Der Linienchart','Der Kerzenchart','Der Balkenchart','Heikin Ashi'],e:'Der Linienchart verbindet nur die Schlusskurse – Hoch und Tief fehlen.',l:'chartarten'},
+ {q:'Wie viele 1-Stunden-Kerzen stecken in einer 4-Stunden-Kerze?',a:['4','2','8','24'],e:'Vier Stundenkerzen ergeben eine 4-Stunden-Kerze.',l:'zeiteinheiten'},
+ {q:'Was zeigt die logarithmische Skala gleich groß?',a:['Gleiche Prozent-Schritte','Gleiche Euro-Beträge','Gleiche Zeiträume','Gleiches Volumen'],e:'Von 10 auf 20 ist dort so hoch wie von 500 auf 1.000 – beides +100 %.',l:'logskala'},
+ {q:'Was ist ein Gap?',a:['Eine Lücke zwischen zwei Kerzen','Eine sehr große Kerze','Ein Indikator','Ein langer Docht'],e:'Bei einem Gap eröffnet der Kurs deutlich über oder unter dem letzten Schluss.',l:'gaps'},
+ {q:'Welche Order wird sofort zum aktuellen Preis ausgeführt?',a:['Market-Order','Limit-Order','Stop-Order','Keine davon'],e:'Market = sofort. Limit = nur zu deinem Preis oder besser.',l:'orderarten'},
+ {q:'Wo liegt der Stop-Loss bei einem SHORT?',a:['Über dem Einstieg','Unter dem Einstieg','Genau am Einstieg','Ein Short braucht keinen Stop'],e:'Beim Short verlierst du, wenn der Kurs steigt – der Stop liegt deshalb darüber.',l:'longshort'},
+ {q:'Dein Konto fällt um 50 %. Wie viel Gewinn brauchst du, um wieder am Start zu sein?',a:['+100 %','+50 %','+75 %','+200 %'],e:'Aus 100 werden 50. Von 50 zurück auf 100 ist eine Verdopplung: +100 %.',l:'drawdown'},
+ {q:'Welche Elliott-Welle ist nie die kürzeste Antriebswelle?',a:['Welle 3','Welle 1','Welle 5','Welle 2'],e:'Regel: Welle 3 ist nie die kürzeste von 1, 3 und 5 – meist ist sie die längste.',l:'elliott'},
+ {q:'Was ist der POC im Volume Profile?',a:['Der Preis mit dem meisten Volumen','Der höchste Preis','Der Schlusskurs','Der Durchschnitt der letzten 20 Kerzen'],e:'POC = Point of Control: Dort wurde am meisten gehandelt.',l:'volumeprofile'},
+ {q:'Wie berechnet man den Pivot-Punkt?',a:['(Hoch + Tief + Schluss) ÷ 3','(Hoch + Tief) ÷ 2','Hoch − Tief','Eröffnung + Schluss'],e:'Der Pivot ist der Durchschnitt aus Hoch, Tief und Schluss des Vortags.',l:'pivot'},
+ {q:'Das OBV steigt, der Kurs läuft seitwärts. Was bedeutet das?',a:['Es wird still gekauft','Es wird still verkauft','Nichts','Der Trend ist bärisch'],e:'Steigendes OBV bei flachem Kurs deutet auf Akkumulation hin.',l:'obv'},
+ {q:'Ziel 1 ist erreicht und du hast die Hälfte verkauft. Wohin kommt oft der Stop?',a:['Auf den Einstieg (Break-even)','Weiter nach unten','Er wird gelöscht','Auf Ziel 2'],e:'Mit dem Stop auf dem Einstieg läuft der Rest ohne Risiko weiter.',l:'teilgewinne'},
  {q:'Was zeigt das obere Ende des Dochts einer Kerze?',a:['Den höchsten Preis im Zeitraum (Hoch)','Den Schlusskurs','Das Handelsvolumen','Den Eröffnungskurs'],e:'Der Docht reicht immer bis zum Hoch bzw. Tief des Zeitraums.',l:'kerze'},
  {q:'Wo liegt bei einer ROTEN Kerze die Eröffnung?',a:['Oben am Körper','Unten am Körper','Am Ende des unteren Dochts','Genau in der Mitte'],e:'Rot heißt: Der Kurs ist gefallen. Also liegt die Eröffnung oben und der Schluss unten.',l:'kerze'},
  {q:'Woran erkennst du einen Aufwärtstrend?',a:['Höhere Hochs und höhere Tiefs','Viele grüne Kerzen hintereinander','Ein RSI unter 30','Tiefere Hochs und tiefere Tiefs'],e:'Ein Aufwärtstrend ist eine Treppe aus höheren Hochs (HH) und höheren Tiefs (HT).',l:'trend'},
@@ -1321,33 +1751,41 @@ function drawChart(){
  const panel=L.panel,ph=panel?118:0;
  const left=8,right=W-54,top=22,mainB=H-ph-(panel?26:22);
  let lo=L.lo,hi=L.hi;const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
- const cw=(right-left)/n,X=i=>left+(i+.5)*cw,Y=p=>top+(hi-p)/(hi-lo)*(mainB-top);
+ const act=P.tl.ovs.filter(x=>t>=x.t0).map(x=>({o:x.o,p:clamp((t-x.t0)/(x.t1-x.t0))}));
+ const lgo=act.filter(a=>a.o.t==='log').pop(),lp=lgo?ease(lgo.p):0,llo=Math.log(Math.max(lo,L.lo*.8)),lhi=Math.log(hi);
+ const cw=(right-left)/n,X=i=>left+(i+.5)*cw,Yl=p=>top+(hi-p)/(hi-lo)*(mainB-top),Y=lp?p=>{const a=Yl(p),b=top+(lhi-Math.log(Math.max(p,1e-6)))/(lhi-llo)*(mainB-top);return a+(b-a)*lp;}:Yl;
+ const so=act.filter(a=>a.o.t==='style').pop(),sty=so?so.o.v:(L.style||'candle'),src=sty==='ha'?L.ha:d;
  const g={ctx,X,Y,cw,top,mainB,left,right,n,v,vi,d,W};
  // Raster
  const rawStep=(hi-lo)/5,mag=Math.pow(10,Math.floor(Math.log10(rawStep)));const step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=rawStep);
  ctx.font=`500 10.5px ${MONO}`;ctx.textBaseline='middle';ctx.textAlign='left';
- for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step){const y=Y(p);ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillStyle=C.axis;ctx.fillText(fmt(p,step<1?1:0),right+8,y);}
+ const gl=[];if(lp>.5)[1,2,5,10,20,50,100,200,500,1000,2000,5000].forEach(p=>{if(p>=Math.exp(llo)&&p<=hi)gl.push(p);});else for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step)gl.push(p);
+ for(const p of gl){const y=Y(p);ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.fillStyle=C.axis;ctx.fillText(fmt(p,step<1?1:0),right+8,y);}
  ctx.strokeStyle=C.sep;ctx.beginPath();ctx.moveTo(right,top-10);ctx.lineTo(right,mainB+8);ctx.stroke();
  // Overlays (hinten)
- const act=P.tl.ovs.filter(x=>t>=x.t0).map(x=>({o:x.o,p:clamp((t-x.t0)/(x.t1-x.t0))}));
- act.filter(a=>['zone','band','fib','pos','rect','bb'].includes(a.o.t)).forEach(a=>drawOv(g,a.o,ease(a.p),'back'));
+ act.filter(a=>['zone','band','fib','pos','rect','bb','vp','cloud'].includes(a.o.t)).forEach(a=>drawOv(g,a.o,ease(a.p),'back'));
  // Kerzen
  const bw=Math.max(2,Math.min(16,cw*.66));
- const cnt=Math.min(n,vi+(fr>0.01?1:0));
+ const cnt=Math.min(n,vi+(fr>0.01?1:0)),lnP=[];
  for(let i=0;i<cnt;i++){
-  let {o,h,l,c}=d[i];
+  let {o,h,l,c}=src[i];
   if(i===vi){const f=ease(fr);const cc=o+(c-o)*f;h=Math.max(o,cc)+(h-Math.max(o,c))*f;l=Math.min(o,cc)-(Math.min(o,c)-l)*f;c=cc;}
   const col=c>=o?C.up:C.down,x=X(i);
+  if(sty==='line'){lnP.push([x,Y(c)]);continue;}
+  if(sty==='bar'){ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.4,Math.min(2.4,cw*.16));ctx.beginPath();ctx.moveTo(x,Y(h));ctx.lineTo(x,Y(l));ctx.moveTo(x-bw/2,Y(o));ctx.lineTo(x,Y(o));ctx.moveTo(x,Y(c));ctx.lineTo(x+bw/2,Y(c));ctx.stroke();continue;}
   ctx.strokeStyle=col;ctx.lineWidth=Math.max(1,Math.min(1.6,cw*.12));ctx.beginPath();ctx.moveTo(x,Y(h));ctx.lineTo(x,Y(l));ctx.stroke();
   const y1=Y(Math.max(o,c)),y2=Y(Math.min(o,c));ctx.fillStyle=col;ctx.fillRect(x-bw/2,y1,bw,Math.max(1.2,y2-y1));
  }
+ if(lnP.length>1){ctx.save();ctx.strokeStyle=C.blue;ctx.lineWidth=2.4;ctx.lineJoin='round';ctx.beginPath();lnP.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();ctx.restore();}
+ if(so&&sty!=='candle')pill(ctx,left+6,top+10,{line:'LINIENCHART',bar:'BALKENCHART',ha:'HEIKIN ASHI'}[sty],C.gold,ease(so.p),'left');
+ if(lp>0)pill(ctx,left+6,top+10,'LOG-SKALA',C.gold,lp,'left');
  // aktueller Preis
  if(cnt>0){const i=cnt-1;const c=i===vi?d[i].o+(d[i].c-d[i].o)*ease(fr):d[i].c;const col=c>=d[i].o?C.up:C.down,y=Y(c);
   ctx.save();ctx.setLineDash([2,3]);ctx.strokeStyle=hexA(col,.7);ctx.beginPath();ctx.moveTo(X(i)+bw/2,y);ctx.lineTo(right,y);ctx.stroke();ctx.restore();
   ctx.fillStyle=col;rr(ctx,right+2,y-9,W-right-4,18,4);ctx.fill();ctx.fillStyle=C.onTag;ctx.font=`800 10.5px ${MONO}`;ctx.fillText(fmt(c),right+7,y+.5);}
  // Overlays (vorne)
- act.filter(a=>!['zone','band','fib','pos','rect','bb'].includes(a.o.t)).forEach(a=>drawOv(g,a.o,ease(a.p),'front'));
- act.filter(a=>a.o.t==='fib'||a.o.t==='rect').forEach(a=>drawOv(g,a.o,ease(a.p),'front'));
+ act.filter(a=>!['zone','band','fib','pos','rect','bb','vp','cloud'].includes(a.o.t)).forEach(a=>drawOv(g,a.o,ease(a.p),'front'));
+ act.filter(a=>a.o.t==='fib'||a.o.t==='rect'||a.o.t==='pos').forEach(a=>drawOv(g,a.o,ease(a.p),'front'));
  // Panel
  if(panel){const pt=mainB+38,pb=H-10;ctx.strokeStyle=C.sep;ctx.beginPath();ctx.moveTo(0,mainB+13);ctx.lineTo(W,mainB+13);ctx.stroke();
   ctx.font=`700 10.5px ${MONO}`;ctx.textAlign='left';
@@ -1374,6 +1812,9 @@ function drawChart(){
    ctx.fillStyle=hexA(C.purple,.12);ctx.beginPath();let s0=false,lx=0;for(let i=0;i<cnt;i++){if(a[i]==null)continue;if(!s0){ctx.moveTo(X(i),pb);s0=true;}ctx.lineTo(X(i),Y2(a[i]));lx=X(i);}if(s0){ctx.lineTo(lx,pb);ctx.closePath();ctx.fill();}
    ctx.strokeStyle=C.purple;ctx.lineWidth=1.8;ctx.beginPath();s0=false;for(let i=0;i<cnt;i++){if(a[i]==null)continue;if(!s0){ctx.moveTo(X(i),Y2(a[i]));s0=true}else ctx.lineTo(X(i),Y2(a[i]));}ctx.stroke();
    ctx.fillStyle=C.purple;ctx.fillText('ATR (14)',left+4,pt-6);
+  } else if(panel==='obv'){const a=L.obv,mn=Math.min(...a),mx=Math.max(...a),Y2=v=>pb-4-(v-mn)/((mx-mn)||1)*(pb-pt-8);
+   ctx.strokeStyle=C.purple;ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<cnt;i++){i?ctx.lineTo(X(i),Y2(a[i])):ctx.moveTo(X(i),Y2(a[i]));}ctx.stroke();
+   ctx.fillStyle=C.purple;ctx.fillText('OBV',left+4,pt-6);
   } else {const mv=Math.max(...d.map(c=>c.v));
    for(let i=0;i<cnt;i++){const c=d[i],hgt=(pb-pt)*c.v/mv*(i===vi?ease(fr):1);ctx.fillStyle=hexA(c.c>=c.o?C.up:C.down,c.v>mv*.5?.95:.5);ctx.fillRect(X(i)-bw/2,pb-hgt,bw,hgt);}
    ctx.fillStyle=C.axis;ctx.fillText('VOLUMEN',left+4,pt-6);}
@@ -1409,13 +1850,22 @@ function drawOv(g,o,p,layer){
   [[u,1.6,[]],[l,1.6,[]],[m,1.2,[5,4]]].forEach(([a,w,ds])=>{ctx.save();ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(ds);ctx.beginPath();a.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.stroke();ctx.restore();});
   break;}
  case 'pline':break;
+ case 'agg':{const n2=o.n,tot=Math.floor(Math.min(g.vi,g.n)/n2),show=Math.ceil(tot*p);
+  for(let k=0;k<show;k++){const s=k*n2,e=s+n2-1,O=g.d[s].o,Cl=g.d[e].c,hh=hiR(g.d,s,e),ll=loR(g.d,s,e),c2=Cl>=O?C.up:C.down,x1=X(s)-cw*.42,x2=X(e)+cw*.42,xm=(x1+x2)/2,y1=Y(Math.max(O,Cl)),y2=Y(Math.min(O,Cl));
+   ctx.save();ctx.strokeStyle=c2;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(xm,Y(hh));ctx.lineTo(xm,y1);ctx.moveTo(xm,y2);ctx.lineTo(xm,Y(ll));ctx.stroke();ctx.fillStyle=hexA(c2,.18);ctx.fillRect(x1,y1,x2-x1,y2-y1);ctx.strokeRect(x1,y1,x2-x1,y2-y1);ctx.restore();}
+  if(o.label)pill(ctx,g.left+6,g.top+10,o.label,C.gold,clamp(p*3),'left');break;}
+ case 'vp':{const v=o._v,mx=Math.max(...v.bins),wmax=(g.right-g.left)*.36*p;v.bins.forEach((b,k)=>{const y1=Y(v.lo+(k+1)*v.step),y2=Y(v.lo+k*v.step);ctx.fillStyle=hexA(k===v.pk?C.gold:C.blue,k===v.pk?.5:.28);ctx.fillRect(g.right-wmax*b/mx,y1+1,wmax*b/mx,Math.max(1,y2-y1-2));});break;}
+ case 'cloud':{const a=o._c.a,b=o._c.b,lim=Math.min(g.n-1,Math.round((g.vi+26)*p));
+  for(let i=1;i<=lim;i++){if(a[i]==null||b[i]==null||a[i-1]==null||b[i-1]==null)continue;ctx.fillStyle=hexA(a[i]>=b[i]?C.up:C.down,.18);ctx.beginPath();ctx.moveTo(X(i-1),Y(a[i-1]));ctx.lineTo(X(i),Y(a[i]));ctx.lineTo(X(i),Y(b[i]));ctx.lineTo(X(i-1),Y(b[i-1]));ctx.closePath();ctx.fill();}
+  [[a,C.up],[b,C.down]].forEach(([q,c2])=>{ctx.strokeStyle=hexA(c2,.75);ctx.lineWidth=1;ctx.beginPath();let st=false;for(let i=0;i<=lim;i++){if(q[i]==null)continue;if(st)ctx.lineTo(X(i),Y(q[i]));else{ctx.moveTo(X(i),Y(q[i]));st=true;}}ctx.stroke();});break;}
  case 'pos':{const x1=X(o.i1)-cw/2,x2=x1+(X(o.i2)+cw/2-x1)*p,ye=Y(o.entry),ys=Y(o.stop);
-  ctx.fillStyle=hexA(C.down,.22);ctx.fillRect(x1,ye,x2-x1,ys-ye);
-  if(o.target!=null){const yt=Y(o.target);ctx.fillStyle=hexA(C.up,.2);ctx.fillRect(x1,yt,x2-x1,ye-yt);
-   pill(ctx,x1+6,(yt+ye)/2,'CHANCE '+fmt(o.target-o.entry)+' €',C.up,clamp((p-.5)/.5),'left');}
-  ctx.strokeStyle=C.strong;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x1,ye);ctx.lineTo(x2,ye);ctx.stroke();
-  pill(ctx,x1+6,(ye+ys)/2,'RISIKO '+fmt(o.entry-o.stop)+' €',C.down,clamp((p-.5)/.5),'left');
-  if(o.target!=null)pill(ctx,x2-6,ye,'CRV 1 : '+fmt((o.target-o.entry)/(o.entry-o.stop)),C.strong,clamp((p-.8)/.2),'right');
+  if(layer==='back'){ctx.fillStyle=hexA(C.down,.22);ctx.fillRect(x1,ye,x2-x1,ys-ye);
+   if(o.target!=null){const yt=Y(o.target);ctx.fillStyle=hexA(C.up,.2);ctx.fillRect(x1,yt,x2-x1,ye-yt);}
+   ctx.strokeStyle=C.strong;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x1,ye);ctx.lineTo(x2,ye);ctx.stroke();break;}
+  if(o.target!=null){const yt=Y(o.target);
+   pill(ctx,x1+6,(yt+ye)/2,'CHANCE '+fmt(Math.abs(o.target-o.entry))+' €',C.up,clamp((p-.5)/.5),'left');}
+  pill(ctx,x1+6,(ye+ys)/2,'RISIKO '+fmt(Math.abs(o.entry-o.stop))+' €',C.down,clamp((p-.5)/.5),'left');
+  if(o.target!=null)pill(ctx,x2-6,ye,(o.tag?o.tag+' · ':'')+'CRV 1 : '+fmt((o.target-o.entry)/(o.entry-o.stop)),C.strong,clamp((p-.8)/.2),'right');
   else pill(ctx,x2-6,ye,'EINSTIEG',C.strong,clamp((p-.8)/.2),'right');
   break;}
  case 'mark':{const x=X(o.i),y=Y(o.p),below=o.pos==='below';ctx.save();ctx.globalAlpha=p;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y+(below?3:-3),3.5,0,7);ctx.fill();ctx.restore();
@@ -1435,6 +1885,7 @@ function drawOv(g,o,p,layer){
    ctx.save();ctx.strokeStyle=cols[k];ctx.lineWidth=(l>=zn[0]&&l<=zn[1])?1.8:1.1;ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(xe,y);ctx.stroke();ctx.restore();
    if(q>.9){ctx.save();ctx.globalAlpha=clamp((q-.9)*10);ctx.fillStyle=cols[k];rr(ctx,g.right+2,y-8,g.W-g.right-4,16,4);ctx.fill();ctx.fillStyle=C.onTag;ctx.font=`800 10px ${MONO}`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(fmt(l,3).replace(/0+$/,'').replace(/,$/,''),g.right+6,y+.5);ctx.restore();}});
   const gp=clamp((p-.8)/.2);if(gp>0)pill(ctx,x1+6,(Y(pr(zn[0]))+Y(pr(zn[1])))/2,o.zoneLabel||'GOLDEN ZONE',C.gold,gp,'left');break;}
+ case 'ser':
  case 'ema':
  case 'sma':{const s=o._s,lim=Math.min(g.vi,Math.round((g.n-1)*p));ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.shadowColor=col;ctx.shadowBlur=4;ctx.beginPath();let st=false,lx=0,ly=0;
   for(let i=0;i<=lim&&i<s.length;i++){if(s[i]==null)continue;const x=X(i),y=Y(s[i]);if(!st){ctx.moveTo(x,y);st=true}else ctx.lineTo(x,y);lx=x;ly=y;}ctx.stroke();ctx.restore();
@@ -1503,7 +1954,7 @@ function frame(ts){
    if(P.L.custom)drawAnatomy();else drawChart();
    const sk=document.getElementById('seek');if(sk)sk.value=P.t;
    let si=0;P.tl.steps.forEach((s,i)=>{if(P.t>=s.t)si=i;});
-   if(si!==P.stepIdx){P.stepIdx=si;const cp=document.getElementById('captxt');cp.style.opacity=0;setTimeout(()=>{cp.textContent=P.tl.steps[si].text;cp.style.opacity=1;},120);
+   if(si!==P.stepIdx){P.stepIdx=si;const cp=document.getElementById('captxt');cp.style.opacity=0;setTimeout(()=>{const st=P.tl&&P.tl.steps[si];if(st&&cp.isConnected)cp.textContent=st.text;cp.style.opacity=1;},120);
     document.getElementById('stepno').textContent=`SCHRITT ${si+1} / ${P.tl.steps.length}`;
     document.querySelectorAll('.chip').forEach((c,i)=>{c.classList.toggle('on',i===si);c.classList.toggle('done',i<si);});}
    P.dirty=false;
